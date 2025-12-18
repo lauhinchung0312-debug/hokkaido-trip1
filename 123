@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>北海道聖誕之旅 2025 ❄️</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Leaflet Maps -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        body { font-family: 'PingFang HK', 'Microsoft JhengHei', sans-serif; }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in { animation: fadeIn 0.3s ease-out forwards; }
+        #map { height: 100%; width: 100%; z-index: 1; }
+        .leaflet-popup-content-wrapper { border-radius: 12px; font-size: 14px; }
+        .activity-card { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .activity-card:hover { transform: translateX(4px); }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+
+    <div id="app" class="flex h-screen flex-col md:flex-row overflow-hidden">
+        
+        <!-- Sidebar / List View -->
+        <div class="w-full md:w-96 lg:w-[450px] bg-white border-r border-slate-200 flex flex-col z-10 shadow-xl">
+            <!-- Header -->
+            <div class="p-6 bg-gradient-to-br from-blue-600 to-cyan-500 text-white">
+                <div class="flex justify-between items-start">
+                    <h1 class="text-2xl font-black italic tracking-tight">北海道聖誕之旅 ❄️</h1>
+                </div>
+                <div class="mt-2 flex items-center text-blue-100 text-xs font-medium uppercase tracking-widest">
+                    <i data-lucide="calendar" class="w-3 h-3 mr-1"></i> 2025/12/25 - 12/30
+                </div>
+                <div class="mt-4 flex items-center bg-white/20 p-2 rounded-lg border border-white/10">
+                    <span id="display-trip-id" class="font-mono text-xs tracking-widest">------</span>
+                    <button onclick="copyTripCode()" class="ml-auto hover:scale-110 transition-transform">
+                        <i data-lucide="share-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Day Tabs -->
+            <div id="day-list" class="flex overflow-x-auto p-3 bg-slate-50 border-b border-slate-200 scrollbar-hide space-x-2">
+                <!-- Days 1-6 -->
+            </div>
+
+            <!-- Timeline -->
+            <div id="timeline" class="flex-1 overflow-y-auto p-4 space-y-4">
+                <!-- Activities list here -->
+            </div>
+
+            <div class="p-4 border-t border-slate-100 bg-white flex gap-2">
+                <button onclick="openModal()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-xl text-sm transition-all shadow-md flex items-center justify-center">
+                    <i data-lucide="plus" class="w-4 h-4 mr-2"></i> 新增活動
+                </button>
+                <button onclick="promptJoinTrip()" class="p-2 text-slate-400 hover:text-blue-600 border border-slate-200 rounded-xl">
+                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Main / Map View -->
+        <div class="flex-1 relative bg-slate-100 h-64 md:h-full">
+            <div id="map"></div>
+            <!-- Map Overlay UI -->
+            <div class="absolute top-4 right-4 z-[1000] flex flex-col gap-2">
+                <button onclick="recenterMap()" class="bg-white p-2 rounded-full shadow-lg hover:bg-slate-50 text-slate-600">
+                    <i data-lucide="navigation" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Modal -->
+        <div id="modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[2000] hidden flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden animate-fade-in">
+                <div class="p-4 border-b flex justify-between items-center">
+                    <h3 class="font-bold">新增活動</h3>
+                    <button onclick="closeModal()" class="text-slate-400"><i data-lucide="x" class="w-6 h-6"></i></button>
+                </div>
+                <form id="activity-form" class="p-6 space-y-4" onsubmit="saveActivity(event)">
+                    <div class="grid grid-cols-2 gap-4">
+                        <input type="time" id="f-time" required class="border rounded-lg p-2 outline-none focus:ring-2 focus:ring-blue-500">
+                        <select id="f-type" class="border rounded-lg p-2 outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="sightseeing">景點</option>
+                            <option value="food">美食</option>
+                            <option value="transport">交通</option>
+                            <option value="photo">攝影</option>
+                            <option value="shopping">購物</option>
+                        </select>
+                    </div>
+                    <input type="text" id="f-title" placeholder="活動名稱" required class="w-full border rounded-lg p-2">
+                    <input type="text" id="f-location" placeholder="地點" class="w-full border rounded-lg p-2">
+                    <textarea id="f-notes" placeholder="備註/地址" class="w-full border rounded-lg p-2" rows="2"></textarea>
+                    <button type="submit" class="w-full bg-blue-600 text-white font-bold py-3 rounded-xl">儲存</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, onSnapshot, updateDoc, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+        // --- THE MANDATORY DATA ---
+        const MASTER_DATA = {
+            name: "北海道聖誕之旅 2025",
+            days: 6,
+            activities: [
+                { id: '1-1', day: 1, time: '14:20', type: 'transport', title: '抵達新千歲機場 (CTS)', location: 'New Chitose Airport', notes: 'Bibi, Chitose, Hokkaido 066-0012', coords: [42.787, 141.681] },
+                { id: '1-2', day: 1, time: '16:30', type: 'hotel', title: 'Check-in: Hotel Emion Sapporo', location: 'Hotel Emion Sapporo', notes: '北海道札幌市北区北8条西1丁目', coords: [43.070, 141.353] },
+                { id: '1-3', day: 1, time: '18:30', type: 'food', title: '晚餐: 根室花丸迴轉壽司', location: 'JR Tower Stella Place 6F', notes: '北海道札幌市中央区北5条西2丁目', coords: [43.068, 141.350] },
+                { id: '1-4', day: 1, time: '20:00', type: 'sightseeing', title: '札幌慕尼黑聖誕市集 🎄', location: '大通公園 2 丁目', notes: '北海道札幌市中央区大通西2丁目', coords: [43.060, 141.354] },
+                { id: '2-1', day: 2, time: '09:30', type: 'transport', title: 'JR 札幌 → 小樽', location: 'JR Otaru Station', notes: 'Inaho 2-chome, Otaru', coords: [43.197, 140.993] },
+                { id: '2-2', day: 2, time: '10:00', type: 'food', title: '【預訂】うに専門店世壱屋 (海膽)', location: '世壱屋 小樽運河店', notes: '北海道小樽市色内1丁目2-17', coords: [43.200, 141.002] },
+                { id: '2-3', day: 2, time: '10:30', type: 'sightseeing', title: '漫步小樽運河', location: 'Otaru Canal', notes: 'Minatomachi, Otaru, Hokkaido 047-0007', coords: [43.201, 141.003] },
+                { id: '2-4', day: 2, time: '11:30', type: 'photo', title: '船見坂 (著名攝影點)', location: 'Funamizaka Slope', notes: 'Sumiyoshicho, Otaru, Hokkaido 047-0015', coords: [43.197, 140.994] },
+                { id: '2-5', day: 2, time: '13:00', type: 'sightseeing', title: '小樽天狗山觀景臺 (遠眺港口)', location: 'Otaru Tenguyama Ropeway', notes: 'Mogami 3-2-2, Otaru, Hokkaido 047-0023', coords: [43.1978, 140.9507] },
+                { id: '2-6', day: 2, time: '16:30', type: 'transport', title: 'JR 小樽 → 札幌 (提早)', location: 'JR Sapporo Station', notes: 'Kita 6 Jonishi 4-chome, Sapporo', coords: [43.068, 141.350] },
+                { id: '2-7', day: 2, time: '18:30', type: 'food', title: '晚餐: 狸小路商店街', location: 'Tanukikoji Shopping Arcade', notes: 'Minami 2 Jonishi, Chuo Ward, Sapporo', coords: [43.057, 141.352] },
+                { id: '3-1', day: 3, time: '09:30', type: 'car', title: 'Nippon Rent-A-Car 攞車', location: 'Sapporo Station Office', notes: '札幌市北区北７条西１丁目１－２', coords: [43.069, 141.354] },
+                { id: '3-2', day: 3, time: '12:30', type: 'food', title: '午餐: Farm Restaurant Chiyoda', location: '千代田ファームレストラン', notes: '美瑛町字千代田 協生', coords: [43.639, 142.493] },
+                { id: '3-3', day: 3, time: '14:30', type: 'photo', title: 'クリスマスツリーの木 (Christmas Tree)', location: 'クリスマスツリーの木', notes: 'Biei, Kamikawa District, Hokkaido 071-0474', coords: [43.636, 142.427] },
+                { id: '3-4', day: 3, time: '16:30', type: 'photo', title: '白金青池 (夜間點燈)', location: 'Shirogane Blue Pond', notes: 'Shirogane, Biei, Kamikawa District', coords: [43.493, 142.614] },
+                { id: '3-5', day: 3, time: '17:30', type: 'sightseeing', title: '白ひげの滝 (白鬚瀑布)', location: 'Shirahige Waterfall', notes: 'Shirogane, Biei, Kamikawa District', coords: [43.475, 142.639] },
+                { id: '3-6', day: 3, time: '19:00', type: 'hotel', title: 'Check-in: La Vista 大雪山', location: 'La Vista Daisetsuzan', notes: 'Higashikawa, Kamikawa District, Hokkaido', coords: [43.655, 142.827] },
+                { id: '4-1', day: 4, time: '09:30', type: 'sightseeing', title: '旭岳纜車 (雪山/樹冰)', location: 'Asahidake Ropeway', notes: 'Higashikawa, Kamikawa District', coords: [43.663, 142.823] },
+                { id: '4-2', day: 4, time: '12:00', type: 'food', title: '午餐 @ 美瑛選果', location: 'Biei Senka', notes: 'Omachi 2-chome, Biei', coords: [43.590, 142.463] },
+                { id: '4-3', day: 4, time: '14:30', type: 'shopping', title: 'Ningle Terrace ニングルテラス', location: 'New Furano Prince Hotel', notes: 'Nakagoryo, Furano, Hokkaido 076-8511', coords: [43.340, 142.421] },
+                { id: '4-4', day: 4, time: '18:30', type: 'hotel', title: '返酒店嘆溫泉/晚餐', location: 'La Vista Daisetsuzan', notes: 'Higashikawa', coords: [43.655, 142.827] },
+                { id: '5-1', day: 5, time: '11:00', type: 'sightseeing', title: '旭山動物園 (企鵝散步)', location: 'Asahiyama Zoo', notes: 'Kuranuma Higashiasahikawacho, Asahikawa', coords: [43.768, 142.479] },
+                { id: '5-2', day: 5, time: '14:00', type: 'shopping', title: 'Aeon Mall 旭川西店', location: 'Aeon Mall Asahikawa Nishi', notes: '23-216-1 Midorimachi, Asahikawa', coords: [43.791, 142.327] },
+                { id: '5-3', day: 5, time: '16:00', type: 'food', title: '【預訂】大黑屋 (成吉思汗)', location: 'Daikokuya Genghis Khan', notes: '4-chome, 5 Jo-dori, Asahikawa', coords: [43.766, 142.365] },
+                { id: '5-4', day: 5, time: '20:00', type: 'car', title: '札幌還車', location: 'Nippon Rent-A-Car Sapporo', notes: '札幌市北区北７条西１丁目１－２', coords: [43.069, 141.354] },
+                { id: '5-5', day: 5, time: '20:30', type: 'hotel', title: 'Hotel Emion Sapporo', location: 'Hotel Emion', notes: '札幌市北区北8条西1丁目', coords: [43.070, 141.353] },
+                { id: '6-1', day: 6, time: '10:00', type: 'hotel', title: 'Check-out', location: 'Hotel Emion', notes: '札幌市北区北8条西1丁目', coords: [43.070, 141.353] },
+                { id: '6-2', day: 6, time: '15:20', type: 'plane', title: '飛返香港 (HX691)', location: 'New Chitose Airport', notes: 'Chitose, Hokkaido', coords: [42.787, 141.681] }
+            ]
+        };
+
+        let map, markers = [], routeLayer;
+        let tripId = localStorage.getItem('hk_trip_v5') || '';
+        let tripData = null;
+        let activeDay = 1;
+
+        const icons = {
+            plane: 'plane', food: 'utensils', hotel: 'home', sightseeing: 'camera', 
+            shopping: 'shopping-bag', transport: 'navigation', car: 'car', photo: 'camera'
+        };
+
+        async function init() {
+            // Leaflet Init
+            map = L.map('map', { zoomControl: false }).setView([43.062, 141.354], 13);
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png').addTo(map);
+            L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                await signInWithCustomToken(auth, __initial_auth_token);
+            } else {
+                await signInAnonymously(auth);
+            }
+
+            onAuthStateChanged(auth, async (user) => {
+                if (user) {
+                    if (tripId) startListening(tripId);
+                    else createTrip();
+                }
+            });
+        }
+
+        async function createTrip() {
+            const newId = Math.random().toString(36).substring(2, 7).toUpperCase();
+            const ref = doc(db, 'artifacts', appId, 'public', 'data', 'trips', newId);
+            await setDoc(ref, { ...MASTER_DATA, id: newId });
+            localStorage.setItem('hk_trip_v5', newId);
+            tripId = newId;
+            startListening(newId);
+        }
+
+        function startListening(id) {
+            const ref = doc(db, 'artifacts', appId, 'public', 'data', 'trips', id);
+            onSnapshot(ref, (snap) => {
+                if (snap.exists()) {
+                    tripData = snap.data();
+                    document.getElementById('display-trip-id').innerText = id;
+                    renderDayTabs();
+                    renderTimeline();
+                    updateMap();
+                } else createTrip();
+            });
+        }
+
+        function renderDayTabs() {
+            const container = document.getElementById('day-list');
+            container.innerHTML = '';
+            for (let i = 1; i <= tripData.days; i++) {
+                const btn = document.createElement('button');
+                btn.className = `flex-shrink-0 px-5 py-2 rounded-full text-xs font-bold transition-all ${activeDay === i ? 'bg-blue-600 text-white shadow-lg' : 'bg-white text-slate-500 hover:bg-slate-100 border'}`;
+                btn.innerText = `DAY ${i}`;
+                btn.onclick = () => { activeDay = i; renderDayTabs(); renderTimeline(); updateMap(); };
+                container.appendChild(btn);
+            }
+        }
+
+        function renderTimeline() {
+            const container = document.getElementById('timeline');
+            const acts = (tripData.activities || []).filter(a => a.day === activeDay).sort((a,b) => a.time.localeCompare(b.time));
+            container.innerHTML = acts.length ? '' : '<p class="text-center text-slate-400 mt-10">未有行程</p>';
+            
+            acts.forEach((act, idx) => {
+                const card = document.createElement('div');
+                card.className = "activity-card flex gap-4 group";
+                card.onclick = () => focusMarker(act.id);
+                
+                const iconName = icons[act.type] || 'map-pin';
+                card.innerHTML = `
+                    <div class="flex flex-col items-center">
+                        <div class="w-8 h-8 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                            <i data-lucide="${iconName}" class="w-4 h-4"></i>
+                        </div>
+                        <div class="w-px flex-1 bg-slate-100 my-1"></div>
+                    </div>
+                    <div class="flex-1 bg-white p-4 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-shadow">
+                        <div class="flex justify-between items-start">
+                            <span class="text-[10px] font-bold text-blue-500 bg-blue-50 px-2 py-0.5 rounded-full">${act.time}</span>
+                            <button onclick="deleteAct(event, '${act.id}')" class="text-slate-200 hover:text-red-500"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                        </div>
+                        <h4 class="font-bold text-slate-800 mt-1">${act.title}</h4>
+                        <p class="text-[11px] text-slate-400 flex items-center mt-1"><i data-lucide="map-pin" class="w-3 h-3 mr-1"></i>${act.location}</p>
+                        ${act.notes ? `<p class="mt-2 text-[11px] text-slate-500 bg-slate-50 p-2 rounded-lg leading-relaxed">${act.notes}</p>` : ''}
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        function updateMap() {
+            markers.forEach(m => map.removeLayer(m));
+            markers = [];
+            if (routeLayer) map.removeLayer(routeLayer);
+
+            const acts = (tripData.activities || []).filter(a => a.day === activeDay).sort((a,b) => a.time.localeCompare(b.time));
+            const coords = acts.filter(a => a.coords).map(a => a.coords);
+
+            if (coords.length > 0) {
+                routeLayer = L.polyline(coords, { color: '#2563eb', weight: 4, opacity: 0.5, dashArray: '8, 8' }).addTo(map);
+                
+                acts.forEach(act => {
+                    if (act.coords) {
+                        const m = L.marker(act.coords)
+                            .bindPopup(`<b>${act.title}</b><br><small>${act.location}</small>`)
+                            .addTo(map);
+                        m._actId = act.id;
+                        markers.push(m);
+                    }
+                });
+
+                const group = new L.featureGroup(markers);
+                map.flyToBounds(group.getBounds(), { padding: [50, 50] });
+            }
+        }
+
+        window.focusMarker = (id) => {
+            const m = markers.find(m => m._actId === id);
+            if (m) { map.flyTo(m.getLatLng(), 15); m.openPopup(); }
+        };
+
+        window.deleteAct = async (e, id) => {
+            e.stopPropagation();
+            const act = tripData.activities.find(a => a.id === id);
+            const ref = doc(db, 'artifacts', appId, 'public', 'data', 'trips', tripId);
+            await updateDoc(ref, { activities: arrayRemove(act) });
+        };
+
+        window.saveActivity = async (e) => {
+            e.preventDefault();
+            const act = {
+                id: Date.now().toString(),
+                day: activeDay,
+                time: document.getElementById('f-time').value,
+                type: document.getElementById('f-type').value,
+                title: document.getElementById('f-title').value,
+                location: document.getElementById('f-location').value || '',
+                notes: document.getElementById('f-notes').value || '',
+                coords: [43.062, 141.354] // Default to Sapporo
+            };
+            const ref = doc(db, 'artifacts', appId, 'public', 'data', 'trips', tripId);
+            await updateDoc(ref, { activities: arrayUnion(act) });
+            closeModal();
+            document.getElementById('activity-form').reset();
+        };
+
+        window.openModal = () => document.getElementById('modal').classList.remove('hidden');
+        window.closeModal = () => document.getElementById('modal').classList.add('hidden');
+        window.recenterMap = () => updateMap();
+        window.copyTripCode = () => {
+            const el = document.createElement('textarea'); el.value = tripId; document.body.appendChild(el); el.select(); document.execCommand('copy'); document.body.removeChild(el);
+            alert('已複製代碼: ' + tripId);
+        };
+        window.promptJoinTrip = () => {
+            const c = prompt("輸入旅伴分享的行程代碼:");
+            if (c) { localStorage.setItem('hk_trip_v5', c.toUpperCase()); location.reload(); }
+        };
+
+        window.onload = init;
+    </script>
+</body>
+</html>
